@@ -151,7 +151,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 const $=id=>document.getElementById(id);
 const toast=(s)=>{ $('toast').textContent=s; $('toast').classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>$('toast').classList.remove('show'),2600); };
 const status=s=>$('status').textContent=s;
-let scene,camera,renderer,composer,treeGroup,particles=[],ornaments=[],photoMeshes=[],star;
+let scene,camera,renderer,composer,treeGroup,particles=[],ornaments=[],photoMeshes=[],star,foliageMaterials=[],garlandMaterial,baubleMeshes=[];
 let exploded=false,drag=false,lastX=0,lastY=0,rotationY=0,rotationX=0,zoom=1;
 let photoRecords=[];let currentTheme='dream';let musicPulse=0;let visualizerEnabled=true;let audioAnalyser=null,audioData=null,uploadedSource=null;
 const isMobile=matchMedia('(max-width: 759px)').matches;
@@ -169,31 +169,105 @@ function init(){
  const key=new THREE.PointLight(0xb9a5ff,105,85);key.position.set(5,10,9);scene.add(key);
  const fill=new THREE.PointLight(0x63bfff,58,75);fill.position.set(-8,0,-8);scene.add(fill);
  treeGroup=new THREE.Group();scene.add(treeGroup);
- // golden particle tree
- const goldMat=new THREE.MeshStandardMaterial({color:0xc7baff,metalness:.58,roughness:.22,emissive:0x393b9a,emissiveIntensity:.8});
- const redMat=new THREE.MeshStandardMaterial({color:0x8b72df,metalness:.48,roughness:.26,emissive:0x271b68});
- const greenMat=new THREE.MeshStandardMaterial({color:0x327fba,metalness:.5,roughness:.26,emissive:0x102c55});
- const silverMat=new THREE.MeshStandardMaterial({color:0xe5eaff,metalness:.75,roughness:.16,emissive:0x454d9a});
- const sphere=new THREE.SphereGeometry(.105,10,8),box=new THREE.BoxGeometry(.15,.15,.15);
- for(let i=0;i<680;i++){
-  const h=rand(.3,11.8),t=h/12,angle=i*2.39996+rand(-.22,.22),radius=(1-t)*4.25+rand(-.18,.18);
-  const mesh=new THREE.Mesh(i%7===0?box:sphere,[goldMat,redMat,greenMat,silverMat][i%4]);
+ // Lush layered evergreen tree: five overlapping pine tiers.
+ const foliageDark=new THREE.MeshStandardMaterial({color:0x073d2c,roughness:.88,metalness:.02});
+ const foliageMid=new THREE.MeshStandardMaterial({color:0x0b5a3a,roughness:.82,metalness:.02});
+ const foliageLight=new THREE.MeshStandardMaterial({color:0x14734a,roughness:.78,metalness:.03});
+ foliageMaterials=[foliageDark,foliageMid,foliageLight];
+ const tiers=[
+  {r:4.25,h:4.8,y:-3.25,mat:foliageDark},
+  {r:3.55,h:4.45,y:-1.85,mat:foliageMid},
+  {r:2.85,h:4.0,y:-.35,mat:foliageDark},
+  {r:2.12,h:3.55,y:1.15,mat:foliageLight},
+  {r:1.42,h:3.0,y:2.55,mat:foliageMid}
+ ];
+ tiers.forEach((t,i)=>{
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(t.r,t.h,18,2),t.mat);
+  cone.position.y=t.y;cone.rotation.y=i*.31;treeGroup.add(cone);
+ });
+ // Subtle branch skirts give the silhouette a fuller, natural edge.
+ for(let i=0;i<5;i++){
+  const y=-4.9+i*1.95,r=4.15-i*.69;
+  const skirt=new THREE.Mesh(new THREE.ConeGeometry(r,1.25,18,1),i%2?foliageLight:foliageMid);
+  skirt.position.y=y;skirt.scale.set(1,1,.92);treeGroup.add(skirt);
+ }
+ // Trunk and snowy tree stand.
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.24,.34,1.45,10),new THREE.MeshStandardMaterial({color:0x68432a,roughness:1}));
+ trunk.position.y=-5.9;treeGroup.add(trunk);
+ const stand=new THREE.Mesh(new THREE.CylinderGeometry(1.12,1.35,.24,32),new THREE.MeshStandardMaterial({color:0xe8f1ff,roughness:.5,metalness:.12}));
+ stand.position.y=-6.62;treeGroup.add(stand);
+ // Warm gold spiral garland winding from the base to the crown.
+ const garlandPoints=[];
+ for(let i=0;i<=260;i++){
+  const t=i/260,a=t*Math.PI*11.5,r=(1-t)*4.12+.18;
+  garlandPoints.push(new THREE.Vector3(Math.cos(a)*r,-5.05+t*10.15,Math.sin(a)*r));
+ }
+ const garlandCurve=new THREE.CatmullRomCurve3(garlandPoints);
+ garlandMaterial=new THREE.MeshStandardMaterial({color:0xf2c76b,metalness:.78,roughness:.24,emissive:0x8a5010,emissiveIntensity:.34});
+ treeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(garlandCurve,900,.052,8,false),garlandMaterial));
+ // Rich jewel-tone baubles distributed across the tree.
+ const baubleMats=[
+  new THREE.MeshStandardMaterial({color:0xc52d43,metalness:.68,roughness:.2,emissive:0x3d0710}),
+  new THREE.MeshStandardMaterial({color:0xf2c45d,metalness:.82,roughness:.17,emissive:0x69400b}),
+  new THREE.MeshStandardMaterial({color:0xe8edf5,metalness:.78,roughness:.16,emissive:0x4d5c76}),
+  new THREE.MeshStandardMaterial({color:0x1b8b62,metalness:.48,roughness:.22,emissive:0x063b27})
+ ];
+ const baubleGeo=new THREE.SphereGeometry(.17,16,12);
+ for(let i=0;i<58;i++){
+  const t=.08+Math.random()*.86,a=i*2.39996,r=(1-t)*4.0+.12;
+  const b=new THREE.Mesh(baubleGeo,baubleMats[i%baubleMats.length]);
+  b.position.set(Math.cos(a)*r,-5.05+t*10.0,Math.sin(a)*r);
+  b.scale.setScalar(rand(.72,1.18));b.userData.tree=b.position.clone();
+  const spread=rand(6,12),cloudA=rand(0,Math.PI*2);
+  b.userData.cloud=new THREE.Vector3(Math.cos(cloudA)*spread,rand(-7,8),Math.sin(cloudA)*spread);
+  treeGroup.add(b);baubleMeshes.push(b);
+ }
+ // Smaller warm fairy lights, following a second spiral.
+ const fairyGeo=new THREE.SphereGeometry(.065,10,8);
+ const fairyMat=new THREE.MeshBasicMaterial({color:0xffe8a3});
+ for(let i=0;i<112;i++){
+  const t=i/112,a=t*Math.PI*16,r=(1-t)*4.05+.2;
+  const bulb=new THREE.Mesh(fairyGeo,fairyMat);
+  bulb.position.set(Math.cos(a)*r,-5.0+t*10.0,Math.sin(a)*r);bulb.userData.baseColor=bulb.material.color.clone();
+  treeGroup.add(bulb);ornaments.push(bulb);
+ }
+ // Decorative particle accents in warm Christmas colors.
+ const goldMat=new THREE.MeshStandardMaterial({color:0xe8bd62,metalness:.68,roughness:.2,emissive:0x6b4615,emissiveIntensity:.42});
+ const redMat=new THREE.MeshStandardMaterial({color:0xb52b42,metalness:.5,roughness:.24,emissive:0x3b0812});
+ const greenMat=new THREE.MeshStandardMaterial({color:0x2c8b60,metalness:.42,roughness:.28,emissive:0x0c3927});
+ const silverMat=new THREE.MeshStandardMaterial({color:0xf3e9d4,metalness:.72,roughness:.18,emissive:0x51452e});
+ const sphere=new THREE.SphereGeometry(.075,10,8),box=new THREE.BoxGeometry(.12,.12,.12);
+ for(let i=0;i<390;i++){
+  const h=rand(.3,11.8),t=h/12,angle=i*2.39996+rand(-.22,.22),radius=(1-t)*4.05+rand(-.16,.16);
+  const mesh=new THREE.Mesh(i%11===0?box:sphere,[goldMat,redMat,greenMat,silverMat][i%4]);
   mesh.position.set(Math.cos(angle)*radius,h-5.5,Math.sin(angle)*radius);
   mesh.userData.tree=mesh.position.clone();
   const spread=rand(5,13),a=rand(0,Math.PI*2),y=rand(-7,8);
   mesh.userData.cloud=new THREE.Vector3(Math.cos(a)*spread,y,Math.sin(a)*spread);
   treeGroup.add(mesh);particles.push(mesh);
  }
- // spiral lights
- for(let i=0;i<95;i++){
-  const t=i/95,h=t*11.5-5.5,a=t*Math.PI*12,r=(1-t)*4.15+.15;
-  const m=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:i%3?0xc7baff:0xffffff}));
-  m.position.set(Math.cos(a)*r,h,Math.sin(a)*r);m.userData.baseColor=m.material.color.clone();treeGroup.add(m);ornaments.push(m);
+ // A luminous five-point Christmas star.
+ const starShape=new THREE.Shape();
+ for(let i=0;i<10;i++){
+  const a=Math.PI/2+i*Math.PI/5,r=i%2===0?.72:.32,x=Math.cos(a)*r,y=Math.sin(a)*r;
+  if(i===0)starShape.moveTo(x,y);else starShape.lineTo(x,y);
  }
- // star
- star=new THREE.Mesh(new THREE.OctahedronGeometry(.5,0),new THREE.MeshBasicMaterial({color:0xfff4dc}));
- star.position.set(0,6.8,0);treeGroup.add(star);
- const starLight=new THREE.PointLight(0xbab2ff,85,18);starLight.position.copy(star.position);treeGroup.add(starLight);
+ starShape.closePath();
+ star=new THREE.Mesh(new THREE.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.055,bevelThickness:.055}),new THREE.MeshStandardMaterial({color:0xffdf83,metalness:.55,roughness:.2,emissive:0xffb72f,emissiveIntensity:1.8}));
+ star.position.set(0,5.95,0);treeGroup.add(star);
+ const starLight=new THREE.PointLight(0xffd77b,115,22);starLight.position.copy(star.position);treeGroup.add(starLight);
+ // Small wrapped presents around the foot of the tree.
+ const giftColors=[0x9e2639,0x176347,0xd5a84f];
+ for(let i=0;i<5;i++){
+  const g=new THREE.Group(),w=.72+(i%2)*.16,h=.62+(i%3)*.08;
+  const base=new THREE.Mesh(new THREE.BoxGeometry(w,h,.62),new THREE.MeshStandardMaterial({color:giftColors[i%3],metalness:.22,roughness:.48}));
+  g.add(base);
+  const ribbon=new THREE.Mesh(new THREE.BoxGeometry(.12,h+.03,.65),new THREE.MeshStandardMaterial({color:0xf4d98e,metalness:.55,roughness:.28}));
+  g.add(ribbon);
+  const bow=new THREE.Mesh(new THREE.TorusGeometry(.13,.035,8,16),new THREE.MeshStandardMaterial({color:0xf6df9f,metalness:.55}));
+  bow.position.y=h/2+.07;g.add(bow);
+  const a=i/5*Math.PI*2,r=1.48;g.position.set(Math.cos(a)*r,-6.2,Math.sin(a)*r);g.rotation.y=-a;treeGroup.add(g);
+ }
  // stars in background
  const bgGeo=new THREE.BufferGeometry(),pts=[];
  for(let i=0;i<350;i++)pts.push(rand(-35,35),rand(-20,22),rand(-30,-8));
@@ -219,20 +293,32 @@ function setTheme(theme){
  if(theme==='euro'){root.style.setProperty('--bg','#17090d');document.body.style.background='radial-gradient(ellipse at 50% 42%,#54202b 0%,#25101a 45%,#08070c 100%)';toast('欧美经典圣诞主题 🎀');}
  if(theme==='snow'){root.style.setProperty('--bg','#dcecff');document.body.style.background='radial-gradient(ellipse at 50% 42%,#d9efff 0%,#8fb8df 42%,#263e69 100%)';toast('白雪世界主题 ❄️');}
  const mats=[...new Set(particles.map(m=>m.material))];
- if(theme==='dream'){mats[0]?.color.set(0xc7baff);mats[0]?.emissive?.set(0x393b9a);}
- if(theme==='euro'){particles.forEach((m,i)=>{m.material.color.set(i%4===0?0xd8a83e:i%4===1?0xb32132:i%4===2?0x176b42:0xe9dfc7);});}
- if(theme==='snow'){particles.forEach((m,i)=>{m.material.color.set(i%4===0?0xf3f7ff:i%4===1?0x9dc9ed:i%4===2?0xd7e7f7:0xffffff);});}
+ if(theme==='dream'){
+  foliageMaterials.forEach((m,i)=>m.color.set([0x073d2c,0x0b5a3a,0x14734a][i]));
+  if(garlandMaterial)garlandMaterial.color.set(0xf2c76b);
+  mats[0]?.color.set(0xe8bd62);mats[0]?.emissive?.set(0x6b4615);
+ }
+ if(theme==='euro'){
+  foliageMaterials.forEach((m,i)=>m.color.set([0x073d2c,0x0b603b,0x176b42][i]));
+  if(garlandMaterial)garlandMaterial.color.set(0xf0c65d);
+  particles.forEach((m,i)=>{m.material.color.set(i%4===0?0xd8a83e:i%4===1?0xb32132:i%4===2?0x176b42:0xe9dfc7);});
+ }
+ if(theme==='snow'){
+  foliageMaterials.forEach((m,i)=>m.color.set([0x426b88,0x6f9fbe,0xa9cde0][i]));
+  if(garlandMaterial)garlandMaterial.color.set(0xc8e7ff);
+  particles.forEach((m,i)=>{m.material.color.set(i%4===0?0xf3f7ff:i%4===1?0x9dc9ed:i%4===2?0xd7e7f7:0xffffff);});
+ }
 }
 $('dreamTheme').onclick=()=>setTheme('dream');
 $('euroTheme').onclick=()=>setTheme('euro');
 $('snowTheme').onclick=()=>setTheme('snow');
-function setMode(cloud){exploded=cloud;particles.forEach(m=>m.userData.target=cloud?m.userData.cloud:m.userData.tree);toast(cloud?'星云模式 ✨':'圣诞树已聚合 🎄');}
+function setMode(cloud){exploded=cloud;particles.forEach(m=>m.userData.target=cloud?m.userData.cloud:m.userData.tree);baubleMeshes.forEach(m=>m.userData.target=cloud?m.userData.cloud:m.userData.tree);toast(cloud?'星云模式 ✨':'圣诞树已聚合 🎄');}
 function animate(){
  requestAnimationFrame(animate);
  const time=performance.now()*.001;
  const snow=scene.userData.snow;
  if(snow){const a=snow.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-.018;if(y < -10)y=13;a.setY(i,y);a.setX(i,a.getX(i)+Math.sin(time+i)*.0009);}a.needsUpdate=true;}
- for(const m of particles){const target=m.userData.target||m.userData.tree;m.position.lerp(target,.055);}
+ for(const m of particles){const target=m.userData.target||m.userData.tree;m.position.lerp(target,.055);}for(const m of baubleMeshes){const target=m.userData.target||m.userData.tree;m.position.lerp(target,.045);}
  ornaments.forEach((m,i)=>{const beat=visualizerEnabled&&musicOn?musicPulse:0;m.material.color.copy(m.userData.baseColor).multiplyScalar(1+beat*1.8+.12*Math.sin(time*3+i));m.scale.setScalar(1+beat*.5+.08*Math.sin(time*3+i));});
  if(musicOn&&audioAnalyser&&audioData){audioAnalyser.getByteFrequencyData(audioData);let sum=0;for(let i=0;i<Math.min(24,audioData.length);i++)sum+=audioData[i];musicPulse=Math.min(1,sum/(Math.min(24,audioData.length)*150));}else musicPulse*=.88;
  treeGroup.rotation.y=rotationY+time*.055;
@@ -344,7 +430,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')closeMusic();});
 
 let stream=null,handTask=null,gestureLoop=false;
 $('cameraBtn').onclick=async()=>{
- if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;$('camPreview').style.display='none';$('cameraBtn').textContent='📷 开启手势';toast('摄像头已关闭');return;}
+ if(stream){gestureLoop=false;stream.getTracks().forEach(t=>t.stop());stream=null;handTask?.close?.();handTask=null;$('camPreview').srcObject=null;$('camPreview').style.display='none';$('cameraBtn').textContent='📷 开启手势';toast('摄像头已关闭');return;}
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('浏览器不支持摄像头，或当前网页不是 HTTPS');
   stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});
@@ -352,19 +438,48 @@ $('cameraBtn').onclick=async()=>{
   $('cameraBtn').textContent='关闭摄像头';toast('摄像头已开启。手势识别模型准备中…');
   const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm');
   const fileset=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
-  handTask=await vision.HandLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:1});
-  gestureLoop=true;detectHands();
-  toast('手势识别已就绪：握拳聚合，张手散开');
+  const modelOptions={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:1};
+  try{handTask=await vision.HandLandmarker.createFromOptions(fileset,{...modelOptions,baseOptions:{...modelOptions.baseOptions,delegate:'GPU'}});}
+  catch(gpuError){console.warn('GPU hand model unavailable; retrying CPU',gpuError);handTask=await vision.HandLandmarker.createFromOptions(fileset,modelOptions);}
+  gestureLoop=true;lastGesture='';gestureFrames=0;detectHands();
+  toast('手势识别已就绪：张开手掌散开，握拳聚合');
  }catch(err){
   console.error(err);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
   $('camPreview').style.display='none';$('cameraBtn').textContent='📷 开启手势';
   toast('摄像头/模型启动失败：'+(err.message||err.name));
  }
 };
+let lastGesture='',gestureFrames=0,lastVideoTime=-1;
 function detectHands(){
  if(!gestureLoop||!handTask||!stream)return;
  const v=$('camPreview');
- if(v.readyState>=2){try{const res=handTask.detectForVideo(v,performance.now());if(res.landmarks?.length){const p=res.landmarks[0];const wrist=p[0],tips=[8,12,16,20];let extended=0;for(const i of tips){if(Math.hypot(p[i].x-wrist.x,p[i].y-wrist.y)>Math.hypot(p[i-2].x-wrist.x,p[i-2].y-wrist.y)*1.12)extended++;}if(extended>=3&&!exploded)setMode(true);if(extended<=1&&exploded)setMode(false);}}catch(e){console.warn(e);}}
+ if(v.readyState>=2&&v.currentTime!==lastVideoTime){
+  lastVideoTime=v.currentTime;
+  try{
+   const res=handTask.detectForVideo(v,performance.now());
+   if(res.landmarks?.length){
+    const p=res.landmarks[0],w=p[0];
+    const fingerPairs=[[8,6],[12,10],[16,14],[20,18]];
+    let extended=0;
+    for(const [tip,pip] of fingerPairs){
+     const tipD=Math.hypot(p[tip].x-w.x,p[tip].y-w.y);
+     const pipD=Math.hypot(p[pip].x-w.x,p[pip].y-w.y);
+     if(tipD>pipD*1.16)extended++;
+    }
+    const palmWidth=Math.hypot(p[5].x-p[17].x,p[5].y-p[17].y);
+    const thumbOut=Math.hypot(p[4].x-p[5].x,p[4].y-p[5].y)>palmWidth*.72;
+    if(extended>=3&&(thumbOut||extended===4))lastGesture='open';
+    else if(extended<=1)lastGesture='fist';
+    else lastGesture='';
+    if(lastGesture)gestureFrames++;else gestureFrames=0;
+    if(gestureFrames>=5){
+     if(lastGesture==='open'&&!exploded){setMode(true);$('status').textContent='🖐️ 已识别张开手掌 · 星云散开';}
+     if(lastGesture==='fist'&&exploded){setMode(false);$('status').textContent='✊ 已识别握拳 · 圣诞树聚合';}
+     gestureFrames=0;
+    }
+   }else{gestureFrames=0;}
+  }catch(e){console.warn('Hand detection error:',e);}
+ }
  requestAnimationFrame(detectHands);
 }
 init();
