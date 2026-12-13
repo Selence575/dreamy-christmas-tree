@@ -134,11 +134,19 @@ button:active,.upload:active{background:#c6a54b33;transform:scale(.98)}
 <div class="modal" id="wallModal"><section class="modal-card"><div class="modal-head"><h2>🖼️ 圣诞照片墙</h2><button class="modal-close" data-close="wallModal">×</button></div><p>把珍贵的瞬间挂满圣诞照片墙。照片只保存在当前浏览器，不会自动上传服务器。</p><div class="photo-tools"><label class="upload">＋ 添加更多照片<input id="wallInput" type="file" accept="image/*" multiple style="display:none"></label><select id="frameStyle" aria-label="相框样式"><option value="frame-gold">暖金相框</option><option value="frame-snow">冰雪相框</option><option value="frame-red">经典红框</option></select></div><div id="wallGrid"></div><div class="modal-actions"><button data-close="wallModal">完成</button></div></section></div>
 <div class="modal" id="cardModal"><section class="modal-card"><div class="modal-head"><h2>💌 专属圣诞祝福卡</h2><button class="modal-close" data-close="cardModal">×</button></div><label class="form-field">收卡人的名字<input id="recipientName" maxlength="24" placeholder="例如：亲爱的 Alex"></label><label class="form-field">祝福内容<textarea id="wishText" rows="3" maxlength="180" placeholder="愿你的冬日有温暖相伴，愿新的一年充满希望与惊喜。"></textarea></label><div class="greeting-card" id="greetingCard"><div class="big">🎄✨❄️</div><h3 id="cardTitle">Merry Christmas</h3><p id="cardBody">愿你的冬日有温暖相伴，愿新的一年充满希望与惊喜。</p><div>⭐ With love ⭐</div></div><div class="modal-actions"><button class="primary" id="makeCardBtn">生成祝福卡</button><button id="copyCardBtn">复制祝福</button><button id="downloadCardBtn">保存祝福卡图片</button></div></section></div>
 <div class="modal" id="giftModal"><section class="modal-card"><div class="modal-head"><h2>🎁 神秘圣诞礼物</h2><button class="modal-close" data-close="giftModal">×</button></div><p style="text-align:center">点击礼物盒，拆开一份随机的节日惊喜！</p><div class="gift-stage"><div class="gift-box" id="giftBox" role="button" tabindex="0" aria-label="打开礼物盒">🎁</div><div class="gift-message" id="giftMessage">这里藏着一份给你的祝福…</div></div><div class="modal-actions"><button id="openGiftBtn" class="primary">打开礼物</button><button id="againGiftBtn">再抽一份祝福</button></div></section></div>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { EffectComposer } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js';
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 const $=id=>document.getElementById(id);
 const toast=(s)=>{ $('toast').textContent=s; $('toast').classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>$('toast').classList.remove('show'),2600); };
